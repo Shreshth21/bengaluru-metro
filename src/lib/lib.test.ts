@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { departures, formatTime, lines, serviceFor, stationIndex, stations } from './network';
+import { CHANGE_SECONDS, findRoute, firstAndLast } from './route';
+import { searchStations } from './search';
+
+const s = (id: string) => stationIndex.get(id)!;
+const names = (r: ReturnType<typeof findRoute>) => r!.legs.map((g) => [g.line.id, g.stops.length - 1, stations[g.towards].name]);
+
+describe('network', () => {
+  it('has every line and station', () => {
+    expect(stations).toHaveLength(88);
+    expect(lines.map((l) => l.stops.length)).toEqual([37, 32, 16, 6]);
+  });
+  it('picks the right timetable', () => {
+    expect(serviceFor(new Date('2026-12-28T12:00:00+05:30'))).toBe('monday');
+    expect(serviceFor(new Date('2026-12-29T12:00:00+05:30'))).toBe('weekday');
+    expect(serviceFor(new Date('2026-12-27T12:00:00+05:30'))).toBe('sunday');
+    expect(serviceFor(new Date('2026-12-26T12:00:00+05:30'))).toBe('holiday');
+    // 1 am on Monday still belongs to Sunday night.
+    expect(serviceFor(new Date('2026-12-28T01:00:00+05:30'))).toBe('sunday');
+  });
+  it('formats times past midnight', () => {
+    expect(formatTime(24 * 3600 + 19 * 60)).toBe('12:19 am');
+    expect(formatTime(12 * 3600)).toBe('12:00 pm');
+  });
+});
+
+describe('routes', () => {
+  it('Electronic City to Indiranagar', () => {
+    const r = findRoute(s('etct'), s('idn'))!;
+    expect(names(r)).toEqual([['yellow', 11, 'RV Road'], ['green', 7, 'Madavara'], ['purple', 7, 'Whitefield']]);
+    expect([r.stopCount, r.changes, r.fare, r.cardPeak, r.cardOffPeak]).toEqual([25, 2, 80, 76, 72]);
+  });
+  it('starts at an interchange without a pointless change', () => {
+    expect(names(findRoute(s('kgwa'), s('magr')))).toEqual([['purple', 4, 'Whitefield']]);
+    expect(findRoute(s('rvr'), s('jdhp'))!.changes).toBe(0);
+  });
+  it('returns nothing for the same station', () => expect(findRoute(3, 3)).toBeNull());
+  it('every pair works, is symmetric, and fastest equals fewest changes', () => {
+    for (let a = 0; a < 88; a++) for (let b = a + 1; b < 88; b++) {
+      const r = findRoute(a, b)!, back = findRoute(b, a)!, few = findRoute(a, b, 'fewest')!;
+      expect(r.legs[0].stops[0]).toBe(a);
+      expect(r.legs[r.legs.length - 1].stops.slice(-1)[0]).toBe(b);
+      expect(back.stopCount).toBe(r.stopCount);
+      expect(few.changes).toBe(r.changes);
+      expect(few.stopCount).toBe(r.stopCount);
+    }
+  });
+});
+
+describe('first and last trains', () => {
+  it('exist for every pair on every timetable, and the last one makes its changes', () => {
+    for (const service of ['weekday', 'monday', 'sunday', 'holiday'])
+      for (let a = 0; a < 88; a++) for (let b = 0; b < 88; b += 3) {
+        if (a === b) continue;
+        const r = findRoute(a, b)!, t = firstAndLast(r, service)!;
+        expect(t.last).toBeGreaterThan(t.first);
+        let at = t.last;
+        r.legs.forEach((g, k) => {
+          const next = departures(service, g.line, g.from, g.to).find((d) => d >= at + (k ? CHANGE_SECONDS : 0));
+          expect(next).toBeDefined();
+          at = next! + g.seconds;
+        });
+      }
+  });
+  it('matches the source timetable', () => {
+    const t = firstAndLast(findRoute(s('etct'), s('rvr'))!, 'weekday')!;
+    expect([formatTime(t.first), formatTime(t.last)]).toEqual(['6:09 am', '10:51 pm']);
+  });
+});
+
+describe('search', () => {
+  const top = (q: string) => stations[searchStations(q)[0]]?.name;
+  it.each([['majestic', 'Majestic'], ['mg road', 'MG Road'], ['kempegowda', 'Majestic'], ['indranagar', 'Indiranagar'], ['silk b', 'Silk Board'], ['kr puram', 'KR Pura'], ['jp nagar', 'JP Nagar'], ['whitefeild', 'Whitefield'], ['ಇಂದಿರಾನಗರ', 'Indiranagar'], ['btm', 'BTM Layout'], ['jayadeva hospital', 'Jayadeva'], ['sv road', 'SV Road'], ['electronc', 'Electronic City'], ['infosys', 'Konappana Agrahara']])('%s', (q, name) => expect(top(q)).toBe(name));
+  it('finds nothing for nonsense', () => expect(searchStations('zzzzqq')).toEqual([]));
+});

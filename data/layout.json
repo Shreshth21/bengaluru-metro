@@ -1,0 +1,11 @@
+{
+ "_note": "Hand-drawn schematic. nodes: [stop index, x, y]. labels: 'Short name|side', in stop order. Blank = already labelled on another line.",
+ "PURPLE": {"name": "Purple", "nodes": [[0,1170,534],[2,1110,594],[5,990,594],[9,990,450],[12,864,450],[15,774,540],[22,480,540],[26,256,540],[29,256,648],[36,46,858]],
+  "labels": ["Whitefield|r","Hopefarm|r","Kadugodi Tree Park|r","Pattandur Agrahara|d","Sri Sathya Sai Hospital|d","Nallurahalli|d","Kundalahalli|r","Seetharampalya|r","Hoodi|r","Garudacharpalya|r","Singayyanapalya|u","KR Pura|u","Benniganahalli|u","Baiyappanahalli|r","SV Road|r","Indiranagar|r","Halasuru|u","Trinity|u","MG Road|u","Cubbon Park|u","Vidhana Soudha|u","Central College|u","Majestic|m","City Railway Station|d","Magadi Road|d","Hosahalli|d","Vijayanagar|l","Attiguppe|l","Deepanjali Nagar|l","Mysore Road|l","Nayandahalli|r","RR Nagar|r","Jnanabharathi|r","Pattanagere|r","Kengeri Bus Terminal|r","Kengeri|r","Challaghatta|r"]},
+ "GREEN": {"name": "Green", "nodes": [[0,198,42],[9,450,294],[12,450,402],[13,480,432],[16,480,540],[23,480,820],[25,480,892],[31,300,1072]],
+  "labels": ["Madavara|r","Chikkabidarakallu|r","Manjunathanagara|r","Nagasandra|r","Dasarahalli|r","Jalahalli|r","Peenya Industry|r","Peenya|r","Goraguntepalya|r","Yeshwantpur|r","Sandal Soap Factory|l","Mahalakshmi|l","Rajajinagar|l","Kuvempu Road|l","Srirampura|l","Sampige Road|l","","Chickpete|r","KR Market|r","National College|r","Lalbagh|r","South End Circle|r","Jayanagar|l","RV Road|l","Banashankari|r","JP Nagar|r","Yelachenahalli|r","Konanakunte Cross|r","Doddakallasandra|r","Vajarahalli|r","Thalaghattapura|r","Silk Institute|r"]},
+ "YELLOW": {"name": "Yellow", "nodes": [[0,1090,1150],[11,760,820],[15,480,820]],
+  "labels": ["Bommasandra|r","Hebbagodi|r","Huskur Road|r","Konappana Agrahara|r","Electronic City|r","Beratena Agrahara|r","Hosa Road|r","Singasandra|r","Kudlu Gate|r","Hongasandra|r","Bommanahalli|r","Silk Board|u","BTM Layout|u","","Ragigudda|u",""]},
+ "PINK": {"name": "Pink", "nodes": [[0,620,770],[5,620,1020]],
+  "labels": ["SG Palya|r","Jayadeva|m","JP Nagar 4th Phase|r","Bilekahalli IIMB|r","Hulimavu|r","Kalena Agrahara|r"]}
+}
