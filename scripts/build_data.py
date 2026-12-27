@@ -74,6 +74,22 @@ for by_line in service.values():
             for v in d.values():
                 v.sort()
 
+# Put back the final trains the feed leaves out. A gap under 5 minutes is the same train, a little late.
+for sid, by_line in json.loads((ROOT / "data/last_trains.json").read_text("utf-8")).items():
+    if sid == "_note":
+        continue
+    for rid, clocks in by_line.items():
+        end = len(layout[rid]["labels"]) - 1
+        for d, clock in enumerate(clocks):
+            through, due = service[sid][rid.lower()][d][f"{end}-0" if d else f"0-{end}"], secs(clock + ":00")
+            if through[-1] > due:
+                sys.exit(f"{sid} {rid}: the feed now runs later than {clock}. Check data/last_trains.json against BMRCL's timetable")
+            if through[-1] < due:
+                print(f"{sid} {rid}: last train from {'the last' if d else 'the first'} station moved {(due - through[-1]) // 60} min later, to {clock}")
+                if due - through[-1] < 300:
+                    through.pop()
+                through.append(due)
+
 days = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 week = [None] * 7
 for c in table("calendar.txt"):

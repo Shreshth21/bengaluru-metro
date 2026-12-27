@@ -1,0 +1,7 @@
+{
+ "_note": "BMRCL's final departure from each end of a line, in stop order: [first station, last station]. Read from the timetables at https://www.bmrc.co.in/metro-timings/ on 27 Dec 2026. The feed leaves out the final train when the gaps between trains do not divide evenly. Pink is not on that page.",
+ "monday": {"PURPLE": ["22:45", "23:05"], "GREEN": ["22:57", "23:05"], "YELLOW": ["22:42", "23:55"]},
+ "weekday": {"PURPLE": ["22:45", "23:05"], "GREEN": ["22:57", "23:05"], "YELLOW": ["22:42", "23:55"]},
+ "holiday": {"PURPLE": ["22:45", "23:05"], "GREEN": ["23:00", "23:05"], "YELLOW": ["22:42", "23:55"]},
+ "sunday": {"PURPLE": ["22:45", "23:05"], "GREEN": ["23:00", "23:05"], "YELLOW": ["22:42", "23:55"]}
+}
