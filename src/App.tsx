@@ -17,16 +17,17 @@ const parse = () => {
   const from = get('from'), to = get('to');
   return { from, to: to === from ? null : to };
 };
+const isFull = () => !!window.history.state?.full;
 const setUrl = (from: number | null, to: number | null, push: boolean) => {
   const url = from !== null && to !== null ? `?from=${stations[from].id}&to=${stations[to].id}` : window.location.pathname;
-  try { window.history[push ? 'pushState' : 'replaceState']({ inside: push }, '', url); } catch { /* embedded previews may refuse */ }
+  try { window.history[push ? 'pushState' : 'replaceState']({ inside: push, full: !push && isFull() }, '', url); } catch { /* embedded previews may refuse */ }
 };
 
-function useWide() {
-  const q = useMemo(() => window.matchMedia('(min-width: 760px)'), []);
-  const [wide, set] = useState(q.matches);
+function useMedia(query: string) {
+  const q = useMemo(() => window.matchMedia(query), [query]);
+  const [yes, set] = useState(q.matches);
   useEffect(() => { const f = () => set(q.matches); q.addEventListener('change', f); return () => q.removeEventListener('change', f); }, [q]);
-  return wide;
+  return yes;
 }
 function useTheme() {
   const [dark, set] = useState(() => document.documentElement.dataset.theme === 'dark');
@@ -51,6 +52,16 @@ function useService() {
   return s;
 }
 
+/** Only the map on screen, for phones either way up. It has its own step in the history, so the phone's back button leaves it. */
+function useFull() {
+  const roomy = useMedia('(min-width: 760px) and (min-height: 500px)');
+  const [on, setOn] = useState(isFull);
+  const leave = useCallback(() => { if (isFull()) window.history.back(); else setOn(false); }, []);
+  const enter = () => { try { window.history.pushState({ ...window.history.state, full: true }, ''); } catch { /* embedded previews may refuse */ } setOn(true); };
+  const full = on && !roomy;
+  return { full, setOn, leave, onFull: roomy ? undefined : full ? leave : enter };
+}
+
 /** Your position, kept up to date while it is switched on and the app is on screen. */
 function useHere() {
   const [tracking, setTracking] = useState(false), [fix, setFix] = useState<Fix | null>(null), [notice, setNotice] = useState('');
@@ -73,7 +84,7 @@ function useHere() {
 }
 
 export default function App() {
-  const wide = useWide(), { dark, toggle } = useTheme(), service = useService(), here = useHere();
+  const wide = useMedia('(min-width: 760px)'), { dark, toggle } = useTheme(), service = useService(), here = useHere(), { full, setOn: setFull, leave: leaveFull, onFull } = useFull();
   const [{ from, to }, setTrip] = useState(parse);
   const [open, setOpen] = useState(() => { const t = parse(); return t.from !== null && t.to !== null; });
   const [picking, setPicking] = useState<Which | null>(null);
@@ -86,9 +97,14 @@ export default function App() {
   const phoneRoute = !!shown && !wide;
 
   useEffect(() => {
-    const f = () => { const t = parse(), both = t.from !== null && t.to !== null; setPicking(null); setStation(null); setSources(false); setOpen(both); if (both) setTrip(t); };
+    const f = () => {
+      setPicking(null); setStation(null); setSources(false); setFull(isFull());
+      if (full) return; // only leaving full screen: the trip stays as it is
+      const t = parse(), both = t.from !== null && t.to !== null;
+      setOpen(both); if (both) setTrip(t);
+    };
     window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f);
-  }, []);
+  }, [full, setFull]);
   useEffect(() => { if (wide) setUrl(from, to, false); }, [wide, from, to]);
 
   const choose = useCallback((which: Which, i: number) => {
@@ -99,11 +115,11 @@ export default function App() {
       return next;
     });
     setRecent((r) => { const next = [i, ...r.filter((x) => x !== i)].slice(0, 4); write('recent', next.map((x) => stations[x].id).join()); return next; });
-    setPicking(null); setStation(null);
-  }, []);
+    setPicking(null); setStation(null); leaveFull();
+  }, [leaveFull]);
   const show = () => { setStation(null); setOpen(true); setUrl(from, to, true); };
   const back = () => { if (window.history.state?.inside) window.history.back(); else { setUrl(null, null, false); setOpen(false); } };
-  const pad = useMemo(() => (wide ? { top: 32, right: shown ? 184 : 116, bottom: 32, left: shown ? 88 : 40 } : phoneRoute ? { top: 44, right: 92, bottom: 40, left: 76 } : { top: 20, right: 30, bottom: 20, left: 20 }), [wide, phoneRoute, !shown]);
+  const pad = useMemo(() => (wide ? { top: 32, right: shown ? 184 : 116, bottom: 32, left: shown ? 88 : 40 } : full ? { top: 72, right: shown ? 92 : 30, bottom: 80, left: shown ? 76 : 30 } : phoneRoute ? { top: 44, right: 92, bottom: 40, left: 76 } : { top: 20, right: 30, bottom: 20, left: 20 }), [wide, full, phoneRoute, !shown]);
 
   const themeButton = <RoundButton label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggle}><Icon name={dark ? 'sun' : 'moon'} /></RoundButton>;
   const field = (which: Which, value: number | null) => (
@@ -115,7 +131,7 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden lg:flex-row">
-      <aside className={`contents lg:flex lg:w-[400px] lg:shrink-0 lg:flex-col lg:gap-6 lg:overflow-y-auto lg:border-r lg:border-rule lg:bg-sheet lg:p-8`}>
+      <aside className={full ? 'hidden' : `contents lg:flex lg:w-[400px] lg:shrink-0 lg:flex-col lg:gap-6 lg:overflow-y-auto lg:border-r lg:border-rule lg:bg-sheet lg:p-8`}>
         {!phoneRoute && (
           <header className="order-1 flex lg:order-none items-start justify-between gap-3 pl-5 pr-3 pt-[calc(1.25rem+env(safe-area-inset-top))] lg:p-0">
             <div className="flex flex-col gap-1">
@@ -146,8 +162,8 @@ export default function App() {
         {wide && <Credits className="mt-auto" onSources={() => setSources(true)} />}
       </aside>
       <main className="relative order-2 min-h-0 flex-1">
-        <MetroMap route={shown} from={shown ? from : null} to={shown ? to : null} pad={pad} topInset={phoneRoute} onStation={setStation} {...here} />
-        {phoneRoute && (
+        <MetroMap route={shown} from={shown ? from : null} to={shown ? to : null} pad={pad} topInset={phoneRoute && !full} wide={wide} full={full} onFull={onFull} onStation={setStation} {...here} />
+        {phoneRoute && !full && (
           <div className="pointer-events-none absolute inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top))] flex justify-between [&>*]:pointer-events-auto">
             <RoundButton label="Back to search" onClick={back}><Icon name="back" /></RoundButton>{themeButton}
           </div>

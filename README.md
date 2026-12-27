@@ -52,7 +52,7 @@ Once the network has loops (when Pink reaches MG Road), fastest and fewest chang
 | `src/lib/here.ts` | Places your real position on the map, which is not to scale |
 | `src/components/Sources.tsx` | Where the data comes from, with links |
 | `src/components/useMapView.ts` | Pan, pinch, wheel and double tap |
-| `src/components/MetroMap.tsx` | Drawing the map and choosing labels |
+| `src/components/MetroMap.tsx` | Drawing the map, choosing labels, and the map's buttons. Full screen on phones is `useFull` in `src/App.tsx` |
 | `scripts/build_data.py` | Builds `src/data/network.json` |
 
 ## Data licence

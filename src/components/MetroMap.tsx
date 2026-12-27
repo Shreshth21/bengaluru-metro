@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { boxOf, FULL_BOX, linePath, stationPoint, stopAt } from '../lib/geometry';
 import { placeOnMap } from '../lib/here';
 import { formatKm, type Fix } from '../lib/near';
@@ -15,6 +15,8 @@ const SKIP_WHEN_TINY = ['rvr', 'gtgr', 'clga', 'magr'].map(at);
 /** Halfway in, the better-known stations join them. */
 const MIDDLE: [number, LabelSide][] = ['biet', 'jlhl', 'ypm', 'rjnr', 'kgwa', 'krmt', 'jyn', 'rvr', 'bsnk', 'puth', 'apts', 'clga', 'mlsd', 'myrd', 'vjn', 'cbpk', 'magr', 'idn', 'byph', 'kram', 'dkia', 'kdnh', 'sshp', 'whtm', 'sgrc', 'jdhp', 'iimb', 'gtgr', 'btml', 'hsrl', 'bsrd', 'etct', 'bmsd'].map((id) => [at(id), stations[at(id)].side]);
 const ALL: [number, LabelSide][] = stations.map((s, i) => [i, s.side]);
+/** The full height of the map, around its middle. */
+const TALL_BOX = { ...FULL_BOX, x0: (FULL_BOX.x0 + FULL_BOX.x1) / 2, x1: (FULL_BOX.x0 + FULL_BOX.x1) / 2 };
 const HUBS = linesAt.map((l, i) => (l.length > 1 ? i : -1)).filter((i) => i >= 0);
 
 /** Past 100%, lines thicken more slowly than the map grows, so close-ups stay light. */
@@ -54,13 +56,15 @@ const Labels = memo(({ k, route, from, to }: { k: number; route: Route | null; f
   return <>{set.map(([i, side]) => <Label key={i} i={i} side={side} size={size} gap={gap + (all && ringed.has(i) ? 5 * slim(k) : 0)} bold={i === from || i === to || (!route && HUBS.includes(i))} />)}</>;
 });
 
-interface Props { route: Route | null; from: number | null; to: number | null; pad: Pad; topInset: boolean; onStation: (i: number | null) => void; tracking: boolean; fix: Fix | null; notice: string; onTrack: () => void }
+interface Props { route: Route | null; from: number | null; to: number | null; pad: Pad; topInset: boolean; wide: boolean; full: boolean; onFull?: () => void; onStation: (i: number | null) => void; tracking: boolean; fix: Fix | null; notice: string; onTrack: () => void }
 
-export function MetroMap({ route, from, to, pad, topInset, onStation, tracking, fix, notice, onTrack }: Props) {
+export function MetroMap({ route, from, to, pad, topInset, wide, full, onFull, onStation, tracking, fix, notice, onTrack }: Props) {
   const here = useMemo(() => (fix ? placeOnMap(fix.at) : null), [fix]);
   const me = here?.point ?? null;
   const tagBelow = !!me && me[1] > stationPoint(here!.near.i)[1] - 8; // away from the nearest station's name
-  const target = useMemo(() => (route ? boxOf(route.legs.flatMap((g) => g.stops.map(stationPoint))) : FULL_BOX), [route]);
+  // The whole map is as wide as a phone, so full screen starts closer in, filling the height, unless you had already moved the map.
+  const [tall, setTall] = useState(false), filling = tall && full && !wide && !route;
+  const target = useMemo(() => (route ? boxOf(route.legs.flatMap((g) => g.stops.map(stationPoint))) : filling ? TALL_BOX : FULL_BOX), [route, filling]);
   const tap = useCallback((x: number, y: number) => {
     const k = Number(document.getElementById('map-root')?.dataset.k ?? 1);
     let best = -1, near = 26 / k;
@@ -81,6 +85,9 @@ export function MetroMap({ route, from, to, pad, topInset, onStation, tracking, 
   const step = Math.round(k * 200) / 200; // labels re-render in small steps, not on every pixel of a pan
 
   const thin = slim(step);
+  const fullButton = onFull && (
+    <RoundButton label={full ? 'Leave full screen' : 'Full screen map'} onClick={() => { if (!full) setTall(!moved); onFull(); }} className="pointer-events-auto ml-auto lg:order-4"><Icon name={full ? 'shrink' : 'expand'} /></RoundButton>
+  );
 
   return (
     <div ref={ref} id="map-root" data-k={k} className="map relative h-full w-full touch-none select-none overflow-hidden">
@@ -111,21 +118,23 @@ export function MetroMap({ route, from, to, pad, topInset, onStation, tracking, 
           </g>
         </svg>
       )}
-      <div className={`absolute right-3 flex flex-col gap-2 ${topInset ? 'top-[calc(4.25rem+env(safe-area-inset-top))]' : 'top-3'} lg:bottom-4 lg:right-4 lg:top-auto`}>
+      <div className={`absolute right-3 flex gap-2 ${topInset ? 'pointer-events-none left-3 top-[calc(4.25rem+env(safe-area-inset-top))] flex-row-reverse justify-between [&>*]:pointer-events-auto' : `flex-col ${full ? 'top-[calc(0.75rem+env(safe-area-inset-top))]' : 'top-3'}`} lg:bottom-4 lg:right-4 lg:top-auto`}>
         <RoundButton label={tracking ? 'Hide where I am' : 'Show where I am'} aria-pressed={tracking} onClick={onTrack} className={`lg:order-2 ${tracking ? '!bg-here !text-white' : ''}`}><span className={tracking && !fix ? 'motion-safe:animate-pulse' : ''}><Icon name="near" /></span></RoundButton>
-        {moved && <RoundButton label="Show the whole map" onClick={reset} className="lg:order-1"><Icon name="fit" /></RoundButton>}
+        {(moved || filling) && <RoundButton label="Show the whole map" onClick={() => { setTall(false); reset(); }} className="lg:order-1"><Icon name="fit" /></RoundButton>}
         <div className="hidden flex-col gap-2 lg:order-3 lg:flex">
           <RoundButton label="Zoom in" onClick={() => zoomBy(1.6)}><Icon name="plus" /></RoundButton>
           <RoundButton label="Zoom out" onClick={() => zoomBy(1 / 1.6)}><Icon name="minus" /></RoundButton>
         </div>
+        {wide && fullButton}
       </div>
-      <div className="pointer-events-none absolute inset-x-3 bottom-3 flex lg:bottom-4 lg:left-4 lg:right-20">
+      <div className={`pointer-events-none absolute inset-x-3 flex items-end gap-2 ${full ? 'bottom-[calc(0.75rem+env(safe-area-inset-bottom))]' : 'bottom-3'} lg:bottom-4 lg:left-4 lg:right-20`}>
         <p role="status" className={notice || (tracking && !fix) ? 'rounded-2xl bg-sheet px-4 py-2.5 text-[15px] leading-5 shadow-line' : 'sr-only'}>{notice || (tracking && !fix ? 'Finding you…' : '')}</p>
         {here && !notice && (
-          <button type="button" onClick={() => onStation(here.near.i)} className="pointer-events-auto min-h-[44px] rounded-full bg-sheet px-4 text-left text-[15px] shadow-line active:bg-field">
+          <button type="button" onClick={() => onStation(here.near.i)} className="pointer-events-auto min-h-[44px] rounded-3xl bg-sheet px-4 py-1 text-left text-[15px] leading-5 shadow-line active:bg-field">
             {fix!.accuracy > 500 ? 'Rough location, near' : 'Nearest:'} <span className="font-semibold">{stations[here.near.i].name}</span>{fix!.accuracy > 500 ? '' : `, ${formatKm(here.near.km)}`}
           </button>
         )}
+        {!wide && fullButton}
       </div>
     </div>
   );
