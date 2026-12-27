@@ -10,6 +10,7 @@ import { lines, serviceFor, stationIndex, stations, updated } from './lib/networ
 import { findRoute } from './lib/route';
 import { useInstall } from './lib/install';
 import { follow, type Fix } from './lib/near';
+import { depth, step, useSteps } from './lib/steps';
 import { read, write } from './lib/store';
 
 type Which = 'from' | 'to';
@@ -19,10 +20,9 @@ const parse = () => {
   const from = get('from'), to = get('to');
   return { from, to: to === from ? null : to };
 };
-const isFull = () => !!window.history.state?.full;
 const setUrl = (from: number | null, to: number | null, push: boolean) => {
   const url = from !== null && to !== null ? `?from=${stations[from].id}&to=${stations[to].id}` : window.location.pathname;
-  try { window.history[push ? 'pushState' : 'replaceState']({ inside: push, full: !push && isFull() }, '', url); } catch { /* embedded previews may refuse */ }
+  try { window.history[push ? 'pushState' : 'replaceState'](push ? { inside: true } : { ...step() }, '', url); } catch { /* embedded previews may refuse */ }
 };
 
 function useMedia(query: string) {
@@ -54,14 +54,11 @@ function useService() {
   return s;
 }
 
-/** Only the map on screen, for phones either way up. It has its own step in the history, so the phone's back button leaves it. */
+/** Only the map on screen, for phones either way up. */
 function useFull() {
   const roomy = useMedia('(min-width: 760px) and (min-height: 500px)');
-  const [on, setOn] = useState(isFull);
-  const leave = useCallback(() => { if (isFull()) window.history.back(); else setOn(false); }, []);
-  const enter = () => { try { window.history.pushState({ ...window.history.state, full: true }, ''); } catch { /* embedded previews may refuse */ } setOn(true); };
-  const full = on && !roomy;
-  return { full, setOn, leave, onFull: roomy ? undefined : full ? leave : enter };
+  const [on, setOn] = useState(() => !!step().full);
+  return { full: on && !roomy, on, setOn, roomy };
 }
 
 /** Your position, kept up to date while it is switched on and the app is on screen. */
@@ -86,7 +83,7 @@ function useHere() {
 }
 
 export default function App() {
-  const wide = useMedia('(min-width: 760px)'), { dark, toggle } = useTheme(), service = useService(), here = useHere(), { full, setOn: setFull, leave: leaveFull, onFull } = useFull();
+  const wide = useMedia('(min-width: 760px)'), { dark, toggle } = useTheme(), service = useService(), here = useHere(), { full, on, setOn, roomy } = useFull();
   const [{ from, to }, setTrip] = useState(parse);
   const [open, setOpen] = useState(() => { const t = parse(); return t.from !== null && t.to !== null; });
   const [picking, setPicking] = useState<Which | null>(null);
@@ -99,15 +96,19 @@ export default function App() {
   const shown = route && (wide || open) ? route : null;
   const phoneRoute = !!shown && !wide;
 
-  useEffect(() => {
-    const f = () => {
-      setPicking(null); setStation(null); setSources(false); setAdding(false); setFull(isFull());
-      if (full) return; // only leaving full screen: the trip stays as it is
-      const t = parse(), both = t.from !== null && t.to !== null;
-      setOpen(both); if (both) setTrip(t);
-    };
-    window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f);
-  }, [full, setFull]);
+  const over = picking !== null || station !== null || sources || adding;
+  const closeAll = () => { setPicking(null); setStation(null); setSources(false); setAdding(false); };
+  const sameTrip = () => setUrl(wide || open ? from : null, wide || open ? to : null, false);
+  useSteps({
+    full: on, over, onSettled: sameTrip,
+    onBack: () => {
+      const t = parse(), both = t.from !== null && t.to !== null, closing = on || over;
+      closeAll(); setOn(!!step().full);
+      if (closing && wide) return sameTrip();
+      setOpen(both);
+      if (both && !closing) setTrip(t); // closing something leaves the trip as it is
+    },
+  });
   useEffect(() => { if (wide) setUrl(from, to, false); }, [wide, from, to]);
 
   const choose = useCallback((which: Which, i: number) => {
@@ -118,10 +119,11 @@ export default function App() {
       return next;
     });
     setRecent((r) => { const next = [i, ...r.filter((x) => x !== i)].slice(0, 4); write('recent', next.map((x) => stations[x].id).join()); return next; });
-    setPicking(null); setStation(null); leaveFull();
-  }, [leaveFull]);
-  const show = () => { setStation(null); setOpen(true); setUrl(from, to, true); };
-  const back = () => { if (window.history.state?.inside) window.history.back(); else { setUrl(null, null, false); setOpen(false); } };
+    setPicking(null); setStation(null); setOn(false);
+  }, [setOn]);
+  const show = () => { closeAll(); setOpen(true); setUrl(from, to, true); };
+  const back = () => { if (step().inside) window.history.go(-1 - depth(step())); else { closeAll(); setUrl(null, null, false); setOpen(false); } };
+  const onFull = roomy ? undefined : () => { closeAll(); setOn(!full); };
   // Very short screens have no room for the hint on the map. They keep the link under it.
   const hint = useMedia('(min-height: 600px)') && touch && !wide && !shown && !full && !install.installed && !install.hidden;
   const pad = useMemo(() => (wide ? { top: 32, right: shown ? 184 : 116, bottom: 32, left: shown ? 88 : 40 } : full ? { top: 72, right: shown ? 92 : 30, bottom: 80, left: shown ? 76 : 30 } : phoneRoute ? { top: 44, right: 92, bottom: 40, left: 76 } : { top: 20, right: 30, bottom: hint ? 68 : 20, left: 20 }), [wide, full, phoneRoute, !shown, hint]);
