@@ -5,13 +5,13 @@
 :root {
   color-scheme: light;
   --ground: #fbfbfc; --sheet: #ffffff; --field: #f0f1f4; --rule: #e6e7eb; --ink: #15171c; --mute: #5a5f6b;
-  --purple: #8a3a94; --green: #0f9150; --yellow: #f4c300; --pink: #f0699f;
+  --purple: #8a3a94; --green: #0f9150; --yellow: #f4c300; --pink: #f0699f; --here: #1668e3;
   --line: 0 0 0 1px #e6e7eb; --float: 0 0 0 1px #e6e7eb, 0 12px 32px rgba(21, 23, 28, 0.08);
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
   --ground: #101216; --sheet: #191c22; --field: #252932; --rule: #2d323c; --ink: #f1f2f5; --mute: #a1a7b4;
-  --purple: #b871cb; --green: #35b577; --yellow: #ffd03a; --pink: #ff8bb5;
+  --purple: #b871cb; --green: #35b577; --yellow: #ffd03a; --pink: #ff8bb5; --here: #1f6feb;
   --line: 0 0 0 1px #2d323c; --float: 0 0 0 1px #2d323c, 0 12px 32px rgba(0, 0, 0, 0.4);
 }
 @layer base {
@@ -25,6 +25,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .card, .route-sheet { animation: rise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .picker { animation: appear 0.14s ease-out; }
+  .here-pulse { animation: here 2.4s ease-in-out infinite; }
 }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+@keyframes here { 50% { transform: scale(1.35); opacity: 0.1; } }
 @keyframes appear { from { opacity: 0; } }

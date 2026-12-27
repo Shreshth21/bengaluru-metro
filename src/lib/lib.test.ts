@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import lastTrains from '../../data/last_trains.json';
+import { stationPoint } from './geometry';
+import { placeOnMap } from './here';
 import { departures, formatTime, lines, serviceFor, stationIndex, stations } from './network';
 import { formatKm, nearest } from './near';
 import { CHANGE_SECONDS, findRoute, firstAndLast } from './route';
@@ -68,6 +71,35 @@ describe('first and last trains', () => {
     const t = firstAndLast(findRoute(s('etct'), s('rvr'))!, 'weekday')!;
     expect([formatTime(t.first), formatTime(t.last)]).toEqual(['6:09 am', '10:51 pm']);
   });
+});
+
+describe('last trains', () => {
+  it('match BMRCL from both ends of every line', () => {
+    const { _note, ...days } = lastTrains;
+    for (const [service, byLine] of Object.entries(days)) for (const [name, clocks] of Object.entries(byLine)) {
+      const line = lines.find((l) => l.id === name.toLowerCase())!, end = line.stops.length - 1;
+      clocks.forEach((clock, d) => {
+        const last = departures(service, line, d ? end : 0, d ? 0 : end).pop()!, [h, m] = clock.split(':').map(Number);
+        expect([service, name, d, last]).toEqual([service, name, d, (h * 60 + m) * 60]);
+      });
+    }
+  });
+});
+
+describe('you are here', () => {
+  it('sits on the station when you are at one', () => stations.forEach((st, i) => {
+    const { point, near } = placeOnMap(st.at), [x, y] = stationPoint(i);
+    expect(near.i).toBe(i);
+    expect(Math.hypot(point![0] - x, point![1] - y)).toBeLessThan(0.01);
+  }));
+  it('is halfway along the line when you are halfway between two stations', () => {
+    for (const l of lines) l.stops.slice(1).forEach((b, k) => {
+      const a = l.stops[k], p = stationPoint(a), q = stationPoint(b), half = (n: 0 | 1) => (stations[a].at[n] + stations[b].at[n]) / 2;
+      const { point } = placeOnMap([half(0), half(1)]);
+      expect(Math.hypot(point![0] - (p[0] + q[0]) / 2, point![1] - (p[1] + q[1]) / 2)).toBeLessThan(1);
+    });
+  });
+  it('is left off when you are far from the metro', () => expect(placeOnMap([23.02, 72.57]).point).toBeNull());
 });
 
 describe('nearest stations', () => {

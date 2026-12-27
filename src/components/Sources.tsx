@@ -38,10 +38,10 @@ export function Sources({ date, onClose }: { date: string; onClose: () => void }
         </Part>
         <Part title="Train timings">
           <p>BMRCL’s <Out to="timings">official timetables</Out>. Pink Line timings come from <Out to="pink">its opening announcement</Out>.</p>
-          <p>BMRCL gives times only for some stations. The rest are estimates and can be a few minutes off. Some last trains show up to 14 minutes earlier than BMRCL’s.</p>
+          <p>BMRCL gives times only for some stations. The rest are estimates and can be a few minutes off. Extra late trains on special days, such as New Year’s Eve, aren’t included.</p>
         </Part>
         <Part title="Stations">
-          <p>Locations are © <Out to="osm">OpenStreetMap contributors</Out>.</p>
+          <p>Locations are © <Out to="osm">OpenStreetMap contributors</Out>. The map isn’t to scale, so “You are here” is approximate.</p>
         </Part>
         <Part title="Put together by">
           <p><Out to="feed">bmrcl-gtfs</Out>, an unofficial open dataset built from all of these. This app uses its {date} version, under the <Out to="licence">Open Database License</Out>.</p>

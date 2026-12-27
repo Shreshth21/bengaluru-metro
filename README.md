@@ -29,6 +29,8 @@ npm run data -- --fetch   # needs Python 3; downloads the latest feed
 npm test
 ```
 
+The feed leaves out some final trains, so `data/last_trains.json` holds BMRCL's own last departures from each end of a line. Check it against the [BMRCL timetables](https://www.bmrc.co.in/metro-timings/) whenever you update the feed.
+
 If a station or line has opened, the script stops and says which line changed. Add the new stations to `data/layout.json`, which holds the map corners, short names and label positions. For a new line, also add its id to `scripts/build_data.py`, `LineId` in `src/lib/network.ts` and its colours in `src/index.css`.
 
 Once the network has loops (when Pink reaches MG Road), fastest and fewest changes can differ. `findRoute(from, to, 'fewest')` already handles that, and the test that they match will fail to remind you to offer both.
@@ -47,6 +49,7 @@ Once the network has loops (when Pink reaches MG Road), fastest and fewest chang
 | `src/lib/route.ts` | Route finding, first and last trains |
 | `src/lib/search.ts` | Station search with typos and nicknames |
 | `src/lib/near.ts` | Nearest stations by GPS. The location never leaves the phone |
+| `src/lib/here.ts` | Places your real position on the map, which is not to scale |
 | `src/components/Sources.tsx` | Where the data comes from, with links |
 | `src/components/useMapView.ts` | Pan, pinch, wheel and double tap |
 | `src/components/MetroMap.tsx` | Drawing the map and choosing labels |

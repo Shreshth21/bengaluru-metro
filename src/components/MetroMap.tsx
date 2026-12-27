@@ -1,5 +1,7 @@
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { boxOf, FULL_BOX, linePath, stationPoint, stopAt } from '../lib/geometry';
+import { placeOnMap } from '../lib/here';
+import { formatKm, type Fix } from '../lib/near';
 import { lines, linesAt, stationIndex, stations, type Side } from '../lib/network';
 import type { Route } from '../lib/route';
 import { Icon, RoundButton } from './ui';
@@ -52,9 +54,12 @@ const Labels = memo(({ k, route, from, to }: { k: number; route: Route | null; f
   return <>{set.map(([i, side]) => <Label key={i} i={i} side={side} size={size} gap={gap + (all && ringed.has(i) ? 5 * slim(k) : 0)} bold={i === from || i === to || (!route && HUBS.includes(i))} />)}</>;
 });
 
-interface Props { route: Route | null; from: number | null; to: number | null; pad: Pad; topInset: boolean; onStation: (i: number | null) => void }
+interface Props { route: Route | null; from: number | null; to: number | null; pad: Pad; topInset: boolean; onStation: (i: number | null) => void; tracking: boolean; fix: Fix | null; notice: string; onTrack: () => void }
 
-export function MetroMap({ route, from, to, pad, topInset, onStation }: Props) {
+export function MetroMap({ route, from, to, pad, topInset, onStation, tracking, fix, notice, onTrack }: Props) {
+  const here = useMemo(() => (fix ? placeOnMap(fix.at) : null), [fix]);
+  const me = here?.point ?? null;
+  const tagBelow = !!me && me[1] > stationPoint(here!.near.i)[1] - 8; // away from the nearest station's name
   const target = useMemo(() => (route ? boxOf(route.legs.flatMap((g) => g.stops.map(stationPoint))) : FULL_BOX), [route]);
   const tap = useCallback((x: number, y: number) => {
     const k = Number(document.getElementById('map-root')?.dataset.k ?? 1);
@@ -63,7 +68,14 @@ export function MetroMap({ route, from, to, pad, topInset, onStation }: Props) {
     onStation(best < 0 ? null : best);
     return best >= 0;
   }, [onStation]);
-  const { ref, view, moved, zoomBy, reset } = useMapView(target, FULL_BOX, pad, tap);
+  const content = useMemo(() => (me ? boxOf([[FULL_BOX.x0, FULL_BOX.y0], [FULL_BOX.x1, FULL_BOX.y1], me]) : FULL_BOX), [me]);
+  const { ref, view, moved, zoomBy, reset, focus } = useMapView(target, content, pad, tap);
+  // Go to the dot when it first appears, then leave the map alone as it moves.
+  const found = useRef(false);
+  useEffect(() => {
+    if (me && here && !found.current) focus(boxOf([me, stationPoint(here.near.i)]));
+    found.current = !!me;
+  }, [me, here, focus]);
   const k = view?.k ?? 1;
   const dots = k >= 0.45 || !!route;
   const step = Math.round(k * 200) / 200; // labels re-render in small steps, not on every pixel of a pan
@@ -86,15 +98,34 @@ export function MetroMap({ route, from, to, pad, topInset, onStation }: Props) {
               <circle key={i} cx={stationPoint(i)[0]} cy={stationPoint(i)[1]} r={(dots ? 9 : 14) * thin} fill="var(--ground)" stroke="var(--ink)" strokeWidth={(dots ? 5 : 7.5) * thin} />
             ))}
             <Labels k={step} route={route} from={from} to={to} />
+            {me && (
+              <g transform={`translate(${me[0]} ${me[1]}) scale(${1 / k})`}>
+                <circle className="here-pulse" r={20} fill="var(--here)" opacity={0.22} />
+                <circle r={8} fill="var(--here)" stroke="#fff" strokeWidth={3} />
+                <g transform={`translate(0 ${tagBelow ? 30 : -30})`}>
+                  <rect x={-49} y={-13} width={98} height={26} rx={13} fill="var(--here)" />
+                  <text dy="0.34em" textAnchor="middle" fontSize={14} fill="#fff" className="font-bold">You are here</text>
+                </g>
+              </g>
+            )}
           </g>
         </svg>
       )}
       <div className={`absolute right-3 flex flex-col gap-2 ${topInset ? 'top-[calc(4.25rem+env(safe-area-inset-top))]' : 'top-3'} lg:bottom-4 lg:right-4 lg:top-auto`}>
-        {moved && <RoundButton label="Show the whole map" onClick={reset}><Icon name="fit" /></RoundButton>}
-        <div className="hidden flex-col gap-2 lg:flex">
+        <RoundButton label={tracking ? 'Hide where I am' : 'Show where I am'} aria-pressed={tracking} onClick={onTrack} className={`lg:order-2 ${tracking ? '!bg-here !text-white' : ''}`}><span className={tracking && !fix ? 'motion-safe:animate-pulse' : ''}><Icon name="near" /></span></RoundButton>
+        {moved && <RoundButton label="Show the whole map" onClick={reset} className="lg:order-1"><Icon name="fit" /></RoundButton>}
+        <div className="hidden flex-col gap-2 lg:order-3 lg:flex">
           <RoundButton label="Zoom in" onClick={() => zoomBy(1.6)}><Icon name="plus" /></RoundButton>
           <RoundButton label="Zoom out" onClick={() => zoomBy(1 / 1.6)}><Icon name="minus" /></RoundButton>
         </div>
+      </div>
+      <div className="pointer-events-none absolute inset-x-3 bottom-3 flex lg:bottom-4 lg:left-4 lg:right-20">
+        <p role="status" className={notice || (tracking && !fix) ? 'rounded-2xl bg-sheet px-4 py-2.5 text-[15px] leading-5 shadow-line' : 'sr-only'}>{notice || (tracking && !fix ? 'Finding you…' : '')}</p>
+        {here && !notice && (
+          <button type="button" onClick={() => onStation(here.near.i)} className="pointer-events-auto min-h-[44px] rounded-full bg-sheet px-4 text-left text-[15px] shadow-line active:bg-field">
+            {fix!.accuracy > 500 ? 'Rough location, near' : 'Nearest:'} <span className="font-semibold">{stations[here.near.i].name}</span>{fix!.accuracy > 500 ? '' : `, ${formatKm(here.near.km)}`}
+          </button>
+        )}
       </div>
     </div>
   );

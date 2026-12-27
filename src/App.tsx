@@ -7,6 +7,7 @@ import { StationPicker } from './components/StationPicker';
 import { Icon, RoundButton } from './components/ui';
 import { lines, serviceFor, stationIndex, stations, updated } from './lib/network';
 import { findRoute } from './lib/route';
+import { follow, type Fix } from './lib/near';
 import { read, write } from './lib/store';
 
 type Which = 'from' | 'to';
@@ -50,8 +51,29 @@ function useService() {
   return s;
 }
 
+/** Your position, kept up to date while it is switched on and the app is on screen. */
+function useHere() {
+  const [tracking, setTracking] = useState(false), [fix, setFix] = useState<Fix | null>(null), [notice, setNotice] = useState('');
+  useEffect(() => {
+    if (!tracking) return;
+    let stop = () => {}, seen = false;
+    const run = () => {
+      stop(); stop = () => {};
+      if (!document.hidden) stop = follow((f) => { seen = true; setFix(f); }, (why, blocked) => {
+        if (seen && !blocked) return; // lost for a moment, such as underground: keep the last place
+        setTracking(false); setNotice(why);
+      });
+    };
+    run();
+    document.addEventListener('visibilitychange', run);
+    return () => { stop(); setFix(null); document.removeEventListener('visibilitychange', run); };
+  }, [tracking]);
+  useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(''), 8000); return () => clearTimeout(t); }, [notice]);
+  return { tracking, fix, notice, onTrack: () => { setNotice(''); setTracking((on) => !on); } };
+}
+
 export default function App() {
-  const wide = useWide(), { dark, toggle } = useTheme(), service = useService();
+  const wide = useWide(), { dark, toggle } = useTheme(), service = useService(), here = useHere();
   const [{ from, to }, setTrip] = useState(parse);
   const [open, setOpen] = useState(() => { const t = parse(); return t.from !== null && t.to !== null; });
   const [picking, setPicking] = useState<Which | null>(null);
@@ -124,7 +146,7 @@ export default function App() {
         {wide && <Credits className="mt-auto" onSources={() => setSources(true)} />}
       </aside>
       <main className="relative order-2 min-h-0 flex-1">
-        <MetroMap route={shown} from={shown ? from : null} to={shown ? to : null} pad={pad} topInset={phoneRoute} onStation={setStation} />
+        <MetroMap route={shown} from={shown ? from : null} to={shown ? to : null} pad={pad} topInset={phoneRoute} onStation={setStation} {...here} />
         {phoneRoute && (
           <div className="pointer-events-none absolute inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top))] flex justify-between [&>*]:pointer-events-auto">
             <RoundButton label="Back to search" onClick={back}><Icon name="back" /></RoundButton>{themeButton}

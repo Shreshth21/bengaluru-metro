@@ -64,6 +64,9 @@ export function useMapView(target: Box, content: Box, pad: Pad, onTap: (x: numbe
     glide(zoomed(s.view, factor, s.size.w / 2, s.size.h / 2));
   }, [glide, mark, zoomed]);
 
+  /** Glide to one part of the map. */
+  const focus = useCallback((box: Box) => { mark(true); glide(fit(box)); }, [fit, glide, mark]);
+
   const reset = useCallback(() => { mark(false); glide(fit(props.current.target)); }, [fit, glide, mark]);
 
   const key = [target.x0, target.y0, target.x1, target.y1].map(Math.round).join();
@@ -182,5 +185,5 @@ export function useMapView(target: Box, content: Box, pad: Pad, onTap: (x: numbe
     };
   }, [clamp, glide, mark, show, zoomed]);
 
-  return { ref, view, moved, zoomBy, reset };
+  return { ref, view, moved, zoomBy, reset, focus };
 }
