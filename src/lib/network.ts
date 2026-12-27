@@ -2,7 +2,11 @@ import raw from '../data/network.json';
 
 export type LineId = 'purple' | 'green' | 'yellow' | 'pink';
 export type Side = 'l' | 'r' | 'u' | 'd' | 'm';
-export interface Station { id: string; name: string; official: string; kn: string; side: Side }
+export interface Station {
+  id: string; name: string; official: string; kn: string; side: Side;
+  /** Latitude and longitude. */
+  at: [number, number];
+}
 export interface Line {
   id: LineId; name: string;
   /** Station indexes in order. */

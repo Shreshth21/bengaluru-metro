@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MetroMap } from './components/MetroMap';
 import { RouteDetails } from './components/RouteDetails';
+import { Sources } from './components/Sources';
 import { StationCard } from './components/StationCard';
 import { StationPicker } from './components/StationPicker';
 import { Icon, RoundButton } from './components/ui';
@@ -55,6 +56,7 @@ export default function App() {
   const [open, setOpen] = useState(() => { const t = parse(); return t.from !== null && t.to !== null; });
   const [picking, setPicking] = useState<Which | null>(null);
   const [station, setStation] = useState<number | null>(null);
+  const [sources, setSources] = useState(false);
   const [recent, setRecent] = useState<number[]>(() => (read('recent') ?? '').split(',').map((id) => stationIndex.get(id)).filter((i): i is number => i !== undefined));
 
   const route = useMemo(() => (from !== null && to !== null ? findRoute(from, to) : null), [from, to]);
@@ -62,7 +64,7 @@ export default function App() {
   const phoneRoute = !!shown && !wide;
 
   useEffect(() => {
-    const f = () => { const t = parse(), both = t.from !== null && t.to !== null; setPicking(null); setStation(null); setOpen(both); if (both) setTrip(t); };
+    const f = () => { const t = parse(), both = t.from !== null && t.to !== null; setPicking(null); setStation(null); setSources(false); setOpen(both); if (both) setTrip(t); };
     window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f);
   }, []);
   useEffect(() => { if (wide) setUrl(from, to, false); }, [wide, from, to]);
@@ -101,7 +103,7 @@ export default function App() {
             {themeButton}
           </header>
         )}
-        {!wide && !shown && <Credits className="order-3 mx-5 mb-2 text-center" short />}
+        {!wide && !shown && <Credits className="order-3 mx-5 mb-2 text-center" short onSources={() => setSources(true)} />}
         {!phoneRoute && (
           <section aria-label="Plan a trip" className="order-3 mx-auto lg:order-none mb-[calc(0.75rem+env(safe-area-inset-bottom))] flex w-[calc(100%-1.5rem)] max-w-[480px] flex-col gap-2 rounded-[28px] bg-sheet p-2 shadow-float lg:m-0 lg:w-full lg:max-w-none lg:rounded-[20px] lg:bg-field lg:p-0 lg:shadow-none">
             <div className="relative">
@@ -119,7 +121,7 @@ export default function App() {
           </section>
         )}
         {wide && !shown && <p className="text-[15px] leading-6 text-mute">Choose two stations, or tap any station on the map.</p>}
-        {wide && <Credits className="mt-auto" />}
+        {wide && <Credits className="mt-auto" onSources={() => setSources(true)} />}
       </aside>
       <main className="relative order-2 min-h-0 flex-1">
         <MetroMap route={shown} from={shown ? from : null} to={shown ? to : null} pad={pad} topInset={phoneRoute} onStation={setStation} />
@@ -131,15 +133,17 @@ export default function App() {
       </main>
       {station !== null && <StationCard i={station} service={service} onUse={(w) => choose(w, station)} onClose={() => setStation(null)} />}
       {picking && <StationPicker which={picking} recent={recent} onPick={(i) => choose(picking, i)} onClose={() => setPicking(null)} />}
+      {sources && <Sources date={dataDate} onClose={() => setSources(false)} />}
     </div>
   );
 }
 
-function Credits({ className, short }: { className: string; short?: boolean }) {
-  const date = new Date(`${updated.slice(0, 4)}-${updated.slice(4, 6)}-${updated.slice(6)}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+const dataDate = new Date(`${updated.slice(0, 4)}-${updated.slice(4, 6)}-${updated.slice(6)}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+function Credits({ className, short, onSources }: { className: string; short?: boolean; onSources: () => void }) {
   return (
     <p className={`text-[13px] leading-[18px] text-mute ${className}`}>
-      {!short && 'Not run by or linked to BMRCL. '}Data: <a className="underline underline-offset-2" href="https://github.com/Vonter/bmrcl-gtfs" target="_blank" rel="noreferrer">bmrcl-gtfs</a> and © OpenStreetMap contributors, {date}
+      {!short && 'Not run by or linked to BMRCL. '}Data: <a className="underline underline-offset-2" href="https://github.com/Vonter/bmrcl-gtfs" target="_blank" rel="noreferrer">bmrcl-gtfs</a> and © OpenStreetMap contributors, {dataDate}. <button type="button" onClick={onSources} className="-my-2 py-2 underline underline-offset-2">Sources</button>
     </p>
   );
 }

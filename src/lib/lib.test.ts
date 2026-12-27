@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { departures, formatTime, lines, serviceFor, stationIndex, stations } from './network';
+import { formatKm, nearest } from './near';
 import { CHANGE_SECONDS, findRoute, firstAndLast } from './route';
 import { searchStations } from './search';
 
@@ -67,6 +68,21 @@ describe('first and last trains', () => {
     const t = firstAndLast(findRoute(s('etct'), s('rvr'))!, 'weekday')!;
     expect([formatTime(t.first), formatTime(t.last)]).toEqual(['6:09 am', '10:51 pm']);
   });
+});
+
+describe('nearest stations', () => {
+  it('finds the closest ones, nearest first', () => {
+    const near = nearest([12.9755, 77.6068]); // MG Road
+    expect(stations[near[0].i].name).toBe('MG Road');
+    expect(near[0].km).toBeLessThan(0.3);
+    expect(near.map((n) => n.km)).toEqual(near.map((n) => n.km).sort((a, b) => a - b));
+    expect(new Set(near.map((n) => n.i)).size).toBe(5);
+  });
+  it('every station is nearest to itself, and close to its neighbours', () => {
+    stations.forEach((st, i) => expect(nearest(st.at, 1)[0]).toEqual({ i, km: 0 }));
+    for (const l of lines) l.stops.slice(1).forEach((b, k) => expect(nearest(stations[b].at, 88).find((n) => n.i === l.stops[k])!.km).toBeLessThan(4));
+  });
+  it('writes distances', () => expect([0.01, 0.42, 0.98, 2.34, 12.6].map(formatKm)).toEqual(['50 m', '400 m', '1.0 km', '2.3 km', '13 km']));
 });
 
 describe('search', () => {

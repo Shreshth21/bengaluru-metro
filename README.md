@@ -46,6 +46,8 @@ Once the network has loops (when Pink reaches MG Road), fastest and fewest chang
 |---|---|
 | `src/lib/route.ts` | Route finding, first and last trains |
 | `src/lib/search.ts` | Station search with typos and nicknames |
+| `src/lib/near.ts` | Nearest stations by GPS. The location never leaves the phone |
+| `src/components/Sources.tsx` | Where the data comes from, with links |
 | `src/components/useMapView.ts` | Pan, pinch, wheel and double tap |
 | `src/components/MetroMap.tsx` | Drawing the map and choosing labels |
 | `scripts/build_data.py` | Builds `src/data/network.json` |

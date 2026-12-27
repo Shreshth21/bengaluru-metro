@@ -42,7 +42,8 @@ for rid in ("PURPLE", "GREEN", "YELLOW", "PINK"):
     for sid, label in zip(order, spec["labels"]):
         if sid not in index:
             index[sid] = len(stations)
-            stations.append({"id": sid.lower(), "name": "", "official": stops[sid]["stop_name"], "kn": kn[sid], "side": "r"})
+            stations.append({"id": sid.lower(), "name": "", "official": stops[sid]["stop_name"], "kn": kn[sid], "side": "r",
+                             "at": [round(float(stops[sid][k]), 5) for k in ("stop_lat", "stop_lon")]})
         if label:
             stations[index[sid]]["name"], stations[index[sid]]["side"] = label.split("|")
     n = len(order)
