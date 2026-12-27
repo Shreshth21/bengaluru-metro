@@ -50,6 +50,7 @@ Once the network has loops (when Pink reaches MG Road), fastest and fewest chang
 | `src/lib/search.ts` | Station search with typos and nicknames |
 | `src/lib/near.ts` | Nearest stations by GPS. The location never leaves the phone |
 | `src/lib/here.ts` | Places your real position on the map, which is not to scale |
+| `src/components/AddToHome.tsx`, `src/lib/install.ts` | How to put the app on a home screen, and Chrome's one-tap install |
 | `src/components/Sources.tsx` | Where the data comes from, with links |
 | `src/components/useMapView.ts` | Pan, pinch, wheel and double tap |
 | `src/components/MetroMap.tsx` | Drawing the map, choosing labels, and the map's buttons. Full screen on phones is `useFull` in `src/App.tsx` |

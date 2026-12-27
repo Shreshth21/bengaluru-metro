@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { boxOf, FULL_BOX, linePath, stationPoint, stopAt } from '../lib/geometry';
 import { placeOnMap } from '../lib/here';
 import { formatKm, type Fix } from '../lib/near';
@@ -56,9 +56,9 @@ const Labels = memo(({ k, route, from, to }: { k: number; route: Route | null; f
   return <>{set.map(([i, side]) => <Label key={i} i={i} side={side} size={size} gap={gap + (all && ringed.has(i) ? 5 * slim(k) : 0)} bold={i === from || i === to || (!route && HUBS.includes(i))} />)}</>;
 });
 
-interface Props { route: Route | null; from: number | null; to: number | null; pad: Pad; topInset: boolean; wide: boolean; full: boolean; onFull?: () => void; onStation: (i: number | null) => void; tracking: boolean; fix: Fix | null; notice: string; onTrack: () => void }
+interface Props { route: Route | null; from: number | null; to: number | null; pad: Pad; topInset: boolean; wide: boolean; full: boolean; onFull?: () => void; tip: ReactNode; onStation: (i: number | null) => void; tracking: boolean; fix: Fix | null; notice: string; onTrack: () => void }
 
-export function MetroMap({ route, from, to, pad, topInset, wide, full, onFull, onStation, tracking, fix, notice, onTrack }: Props) {
+export function MetroMap({ route, from, to, pad, topInset, wide, full, onFull, tip, onStation, tracking, fix, notice, onTrack }: Props) {
   const here = useMemo(() => (fix ? placeOnMap(fix.at) : null), [fix]);
   const me = here?.point ?? null;
   const tagBelow = !!me && me[1] > stationPoint(here!.near.i)[1] - 8; // away from the nearest station's name
@@ -134,6 +134,7 @@ export function MetroMap({ route, from, to, pad, topInset, wide, full, onFull, o
             {fix!.accuracy > 500 ? 'Rough location, near' : 'Nearest:'} <span className="font-semibold">{stations[here.near.i].name}</span>{fix!.accuracy > 500 ? '' : `, ${formatKm(here.near.km)}`}
           </button>
         )}
+        {!here && !notice && !tracking && tip}
         {!wide && fullButton}
       </div>
     </div>

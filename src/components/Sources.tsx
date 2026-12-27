@@ -1,5 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { Icon, RoundButton } from './ui';
+import type { ReactNode } from 'react';
+import { Panel } from './Panel';
 
 const LINKS = {
   timings: 'https://www.bmrc.co.in/metro-timings/',
@@ -15,41 +15,24 @@ const Part = ({ title, children }: { title: string; children: ReactNode }) => (
 );
 
 export function Sources({ date, onClose }: { date: string; onClose: () => void }) {
-  const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => { const before = document.activeElement as HTMLElement | null; panel.current?.focus(); return () => before?.focus?.(); }, []);
   return (
-    <div
-      ref={panel} role="dialog" aria-modal="true" aria-label="Where the data comes from" tabIndex={-1}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') return onClose();
-        if (e.key !== 'Tab') return;
-        const stops = e.currentTarget.querySelectorAll<HTMLElement>('button, a'), first = stops[0], last = stops[stops.length - 1], now = document.activeElement;
-        if (e.shiftKey ? now === first || now === panel.current : now === last) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
-      }}
-      className="picker fixed inset-0 z-30 flex flex-col bg-sheet outline-none lg:right-auto lg:w-[400px] lg:border-r lg:border-rule"
-    >
-      <div className="flex items-center gap-2 px-3 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
-        <RoundButton label="Close" onClick={onClose} className="!bg-transparent !shadow-none"><Icon name="back" /></RoundButton>
-        <h2 className="text-lg font-semibold">Where the data comes from</h2>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] text-[15px] leading-[22px] text-mute">
-        <Part title="Fares">
-          <p>BMRCL’s <Out to="fares">official fare chart</Out>. Fares go by the number of stations.</p>
-        </Part>
-        <Part title="Train timings">
-          <p>BMRCL’s <Out to="timings">official timetables</Out>. Pink Line timings come from <Out to="pink">its opening announcement</Out>.</p>
-          <p>BMRCL gives times only for some stations. The rest are estimates and can be a few minutes off. Extra late trains on special days, such as New Year’s Eve, aren’t included.</p>
-        </Part>
-        <Part title="Stations">
-          <p>Locations are © <Out to="osm">OpenStreetMap contributors</Out>. The map isn’t to scale, so “You are here” is approximate.</p>
-        </Part>
-        <Part title="Put together by">
-          <p><Out to="feed">bmrcl-gtfs</Out>, an unofficial open dataset built from all of these. This app uses its {date} version, under the <Out to="licence">Open Database License</Out>.</p>
-        </Part>
-        <Part title="Before you travel">
-          <p>This app is unofficial. If a fare or a last train matters, check it with BMRCL.</p>
-        </Part>
-      </div>
-    </div>
+    <Panel title="Where the data comes from" onClose={onClose}>
+      <Part title="Fares">
+        <p>BMRCL’s <Out to="fares">official fare chart</Out>. Fares go by the number of stations.</p>
+      </Part>
+      <Part title="Train timings">
+        <p>BMRCL’s <Out to="timings">official timetables</Out>. Pink Line timings come from <Out to="pink">its opening announcement</Out>.</p>
+        <p>BMRCL gives times only for some stations. The rest are estimates and can be a few minutes off. Extra late trains on special days, such as New Year’s Eve, aren’t included.</p>
+      </Part>
+      <Part title="Stations">
+        <p>Locations are © <Out to="osm">OpenStreetMap contributors</Out>. The map isn’t to scale, so “You are here” is approximate.</p>
+      </Part>
+      <Part title="Put together by">
+        <p><Out to="feed">bmrcl-gtfs</Out>, an unofficial open dataset built from all of these. This app uses its {date} version, under the <Out to="licence">Open Database License</Out>.</p>
+      </Part>
+      <Part title="Before you travel">
+        <p>This app is unofficial. If a fare or a last train matters, check it with BMRCL.</p>
+      </Part>
+    </Panel>
   );
 }

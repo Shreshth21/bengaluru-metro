@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import lastTrains from '../../data/last_trains.json';
 import { stationPoint } from './geometry';
 import { placeOnMap } from './here';
+import { firstTap, phoneOf } from './install';
 import { departures, formatTime, lines, serviceFor, stationIndex, stations } from './network';
 import { formatKm, nearest } from './near';
 import { CHANGE_SECONDS, findRoute, firstAndLast } from './route';
@@ -121,4 +122,14 @@ describe('search', () => {
   const top = (q: string) => stations[searchStations(q)[0]]?.name;
   it.each([['majestic', 'Majestic'], ['mg road', 'MG Road'], ['kempegowda', 'Majestic'], ['indranagar', 'Indiranagar'], ['silk b', 'Silk Board'], ['kr puram', 'KR Pura'], ['jp nagar', 'JP Nagar'], ['whitefeild', 'Whitefield'], ['ಇಂದಿರಾನಗರ', 'Indiranagar'], ['btm', 'BTM Layout'], ['jayadeva hospital', 'Jayadeva'], ['sv road', 'SV Road'], ['electronc', 'Electronic City'], ['infosys', 'Konappana Agrahara']])('%s', (q, name) => expect(top(q)).toBe(name));
   it('finds nothing for nonsense', () => expect(searchStations('zzzzqq')).toEqual([]));
+});
+
+describe('home screen steps', () => {
+  const iphone = (rest: string) => `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${rest} Mobile/15E148 Safari/604.1`;
+  const android = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36';
+  it.each([['iOS 27', 'Version/27.1', 'lines'], ['iOS 26', 'Version/26.2', 'dots'], ['iOS 18', 'Version/18.6', 'share'], ['Chrome on an iPhone', 'CriOS/143.0.0.0', 'chrome']])('%s', (_, v, first) => {
+    expect(phoneOf(iphone(v))).toBe('iphone');
+    expect(firstTap(iphone(v))).toBe(first);
+  });
+  it('Android, helping someone with an iPhone', () => { expect(phoneOf(android)).toBe('android'); expect(firstTap(android)).toBe('lines'); });
 });

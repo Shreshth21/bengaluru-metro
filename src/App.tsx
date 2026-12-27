@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AddToHome } from './components/AddToHome';
 import { MetroMap } from './components/MetroMap';
 import { RouteDetails } from './components/RouteDetails';
 import { Sources } from './components/Sources';
@@ -7,6 +8,7 @@ import { StationPicker } from './components/StationPicker';
 import { Icon, RoundButton } from './components/ui';
 import { lines, serviceFor, stationIndex, stations, updated } from './lib/network';
 import { findRoute } from './lib/route';
+import { useInstall } from './lib/install';
 import { follow, type Fix } from './lib/near';
 import { read, write } from './lib/store';
 
@@ -90,6 +92,7 @@ export default function App() {
   const [picking, setPicking] = useState<Which | null>(null);
   const [station, setStation] = useState<number | null>(null);
   const [sources, setSources] = useState(false);
+  const install = useInstall(), touch = useMedia('(pointer: coarse)'), [adding, setAdding] = useState(false);
   const [recent, setRecent] = useState<number[]>(() => (read('recent') ?? '').split(',').map((id) => stationIndex.get(id)).filter((i): i is number => i !== undefined));
 
   const route = useMemo(() => (from !== null && to !== null ? findRoute(from, to) : null), [from, to]);
@@ -98,7 +101,7 @@ export default function App() {
 
   useEffect(() => {
     const f = () => {
-      setPicking(null); setStation(null); setSources(false); setFull(isFull());
+      setPicking(null); setStation(null); setSources(false); setAdding(false); setFull(isFull());
       if (full) return; // only leaving full screen: the trip stays as it is
       const t = parse(), both = t.from !== null && t.to !== null;
       setOpen(both); if (both) setTrip(t);
@@ -119,9 +122,17 @@ export default function App() {
   }, [leaveFull]);
   const show = () => { setStation(null); setOpen(true); setUrl(from, to, true); };
   const back = () => { if (window.history.state?.inside) window.history.back(); else { setUrl(null, null, false); setOpen(false); } };
-  const pad = useMemo(() => (wide ? { top: 32, right: shown ? 184 : 116, bottom: 32, left: shown ? 88 : 40 } : full ? { top: 72, right: shown ? 92 : 30, bottom: 80, left: shown ? 76 : 30 } : phoneRoute ? { top: 44, right: 92, bottom: 40, left: 76 } : { top: 20, right: 30, bottom: 20, left: 20 }), [wide, full, phoneRoute, !shown]);
+  // Very short screens have no room for the hint on the map. They keep the link under it.
+  const hint = useMedia('(min-height: 600px)') && touch && !wide && !shown && !full && !install.installed && !install.hidden;
+  const pad = useMemo(() => (wide ? { top: 32, right: shown ? 184 : 116, bottom: 32, left: shown ? 88 : 40 } : full ? { top: 72, right: shown ? 92 : 30, bottom: 80, left: shown ? 76 : 30 } : phoneRoute ? { top: 44, right: 92, bottom: 40, left: 76 } : { top: 20, right: 30, bottom: hint ? 68 : 20, left: 20 }), [wide, full, phoneRoute, !shown, hint]);
 
   const themeButton = <RoundButton label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggle}><Icon name={dark ? 'sun' : 'moon'} /></RoundButton>;
+  const tip = hint && (
+    <div className="pointer-events-auto flex items-center rounded-full bg-sheet shadow-line">
+      <button type="button" onClick={() => setAdding(true)} className="flex h-12 items-center gap-2 rounded-l-full pl-4 pr-1 text-[15px] font-semibold active:opacity-70"><Icon name="add" />Add to home screen</button>
+      <button type="button" aria-label="Hide this" onClick={install.hide} className="flex h-12 w-11 items-center justify-center rounded-r-full text-mute active:opacity-70"><Icon name="close" size={16} /></button>
+    </div>
+  );
   const field = (which: Which, value: number | null) => (
     <button type="button" onClick={() => setPicking(which)} className="flex w-full flex-col gap-0.5 rounded-[20px] py-3 pl-4 pr-[72px] text-left">
       <span className="text-[13px] leading-[18px] text-mute">{which === 'from' ? 'From' : 'To'}</span>
@@ -141,7 +152,7 @@ export default function App() {
             {themeButton}
           </header>
         )}
-        {!wide && !shown && <Credits className="order-3 mx-5 mb-2 text-center" short onSources={() => setSources(true)} />}
+        {!wide && !shown && <Credits className="order-3 mx-5 mb-2 text-center" short onSources={() => setSources(true)} onAdd={touch && !tip ? () => setAdding(true) : undefined} />}
         {!phoneRoute && (
           <section aria-label="Plan a trip" className="order-3 mx-auto lg:order-none mb-[calc(0.75rem+env(safe-area-inset-bottom))] flex w-[calc(100%-1.5rem)] max-w-[480px] flex-col gap-2 rounded-[28px] bg-sheet p-2 shadow-float lg:m-0 lg:w-full lg:max-w-none lg:rounded-[20px] lg:bg-field lg:p-0 lg:shadow-none">
             <div className="relative">
@@ -162,7 +173,7 @@ export default function App() {
         {wide && <Credits className="mt-auto" onSources={() => setSources(true)} />}
       </aside>
       <main className="relative order-2 min-h-0 flex-1">
-        <MetroMap route={shown} from={shown ? from : null} to={shown ? to : null} pad={pad} topInset={phoneRoute && !full} wide={wide} full={full} onFull={onFull} onStation={setStation} {...here} />
+        <MetroMap route={shown} from={shown ? from : null} to={shown ? to : null} pad={pad} topInset={phoneRoute && !full} wide={wide} full={full} onFull={onFull} tip={tip} onStation={setStation} {...here} />
         {phoneRoute && !full && (
           <div className="pointer-events-none absolute inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top))] flex justify-between [&>*]:pointer-events-auto">
             <RoundButton label="Back to search" onClick={back}><Icon name="back" /></RoundButton>{themeButton}
@@ -171,6 +182,7 @@ export default function App() {
       </main>
       {station !== null && <StationCard i={station} service={service} onUse={(w) => choose(w, station)} onClose={() => setStation(null)} />}
       {picking && <StationPicker which={picking} recent={recent} onPick={(i) => choose(picking, i)} onClose={() => setPicking(null)} />}
+      {adding && <AddToHome {...install} onClose={() => setAdding(false)} />}
       {sources && <Sources date={dataDate} onClose={() => setSources(false)} />}
     </div>
   );
@@ -178,10 +190,11 @@ export default function App() {
 
 const dataDate = new Date(`${updated.slice(0, 4)}-${updated.slice(4, 6)}-${updated.slice(6)}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
-function Credits({ className, short, onSources }: { className: string; short?: boolean; onSources: () => void }) {
+function Credits({ className, short, onSources, onAdd }: { className: string; short?: boolean; onSources: () => void; onAdd?: () => void }) {
   return (
     <p className={`text-[13px] leading-[18px] text-mute ${className}`}>
       {!short && 'Not run by or linked to BMRCL. '}Data: <a className="underline underline-offset-2" href="https://github.com/Vonter/bmrcl-gtfs" target="_blank" rel="noreferrer">bmrcl-gtfs</a> and © OpenStreetMap contributors, {dataDate}. <button type="button" onClick={onSources} className="-my-2 py-2 underline underline-offset-2">Sources</button>
+      {onAdd && <> <button type="button" onClick={onAdd} className="-my-2 ml-2 py-2 underline underline-offset-2">Add to home screen</button></>}
     </p>
   );
 }

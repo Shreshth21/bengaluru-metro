@@ -89,6 +89,8 @@ export function useMapView(target: Box, content: Box, pad: Pad, onTap: (x: numbe
     ro.observe(el);
     return () => ro.disconnect();
   }, [clamp, fit, glide, show]);
+  // The room around the map changed: fit it again, unless the person has moved it.
+  useEffect(() => { if (live.current.view && !live.current.moved) glide(fit(props.current.target)); }, [pad, fit, glide]);
   useEffect(() => {
     if (shownKey.current && shownKey.current !== key) reset();
     shownKey.current = key;
